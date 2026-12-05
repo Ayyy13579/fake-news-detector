@@ -97,24 +97,6 @@ NLTK data (stopwords, WordNet, tokenizer, POS tagger) is downloaded automaticall
 
 ---
 
-## Results
-
-> Replace this table with your own numbers after running `fakenews_train.py`.
-
-| Model | Accuracy | Precision | Recall | F1 |
-|---|---|---|---|---|
-| Logistic Regression | – | – | – | – |
-| Naive Bayes | – | – | – | – |
-| Random Forest | – | – | – | – |
-
-Training also produces `outputs/fakenews_analysis.png` with a model comparison chart, confusion matrix, and top Fake/Real indicator words. Add it here:
-
-```markdown
-![Analysis](outputs/fakenews_analysis.png)
-```
-
----
-
 ## Dataset
 
 The scripts expect a CSV with two columns:
@@ -126,22 +108,6 @@ The scripts expect a CSV with two columns:
 
 Describe your data source here (name, size, class balance, link). If the dataset is too large or its licence forbids redistribution, don't commit it. Link to it instead and tell users where to place the file.
 
----
-
-## Limitations
-
-- The model learns patterns in its **training data**; it does not fact-check claims. A well-written false statement can be classified as Real.
-- Performance depends heavily on the dataset and may not generalise to other news sources, topics, or time periods.
-- Treat predictions as a signal, not a verdict.
-
----
-
-## Future improvements
-
-- Try transformer models (e.g. DistilBERT) and compare against the TF-IDF baseline
-- Add cross-validation and hyperparameter tuning
-- Wrap the model in a small web app (Flask / Streamlit)
-- Add unit tests for the preprocessing function
 
 ---
 
