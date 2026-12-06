@@ -1,0 +1,7 @@
+*.pkl
+fakenews_metrics.json
+outputs/
+venv/
+__pycache__/
+node_modules/
+frontend/dist/

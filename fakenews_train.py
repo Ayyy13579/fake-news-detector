@@ -14,6 +14,7 @@ Pipeline:
 """
 
 import re
+import sys
 import os
 import string
 import warnings
@@ -251,7 +252,7 @@ def plot_all(results: dict, y_test, word_vec, best_name: str):
     clf       = lr_result["model"]
 
     if hasattr(clf, "coef_"):
-        coef      = clf.coef_[0]
+        coef      = -clf.coef_[0]  # coef_ points toward classes_[1]="Real"; flip so + = Fake
         feat_names= word_vec.get_feature_names_out()
         top_n     = 20
 
@@ -315,9 +316,11 @@ def save_artifacts(best_model, word_vec, char_vec, label_list):
 # MAIN
 # ════════════════════════════════════════════════════════════════════════════
 
-if __name__ == "__main__":
+def main(data_path="fakenews_dataset.csv"):
+    data_path = os.path.abspath(data_path)
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
     print("\n── Loading dataset ─────────────────────────────────")
-    df = load_data("fakenews_dataset.csv")
+    df = load_data(data_path)
 
     X = df["clean"]
     y = df["label"]
@@ -344,6 +347,13 @@ if __name__ == "__main__":
     save_artifacts(results[best_name]["model"], word_vec, char_vec,
                    sorted(y.unique()))
 
+    import json
+    joblib.dump({n: r["model"] for n, r in results.items()}, "fakenews_all_models.pkl")
+    json.dump({"best": best_name, "samples": len(df),
+               "models": {n: {k: round(float(r[k]), 4) for k in ("acc", "prec", "rec", "f1")}
+                          for n, r in results.items()}},
+              open("fakenews_metrics.json", "w"))
+
     # Export test predictions to CSV
     test_df = pd.DataFrame({
         "text":      X_test.values,
@@ -357,3 +367,7 @@ if __name__ == "__main__":
     print(f"\n✅ Done. Best model: {best_name}  "
           f"(Accuracy {results[best_name]['acc']:.1%}  "
           f"F1 {results[best_name]['f1']:.1%})")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else "fakenews_dataset.csv")

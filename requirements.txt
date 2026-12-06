@@ -6,3 +6,5 @@ nltk
 matplotlib
 seaborn
 joblib
+fastapi
+uvicorn[standard]

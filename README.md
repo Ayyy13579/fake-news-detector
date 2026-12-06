@@ -120,3 +120,33 @@ Python · pandas · NumPy · scikit-learn · NLTK · SciPy · matplotlib · seab
 ## 📄 License
 
 MIT. See `LICENSE`.
+
+---
+
+## Web app (React + FastAPI)
+
+Paste any headline or article into the browser and get a Fake/Real verdict, a confidence bar, a side-by-side comparison of all three models, and the words that influenced the result. Low-confidence predictions are shown as **Not sure** instead of being forced into a label.
+
+```
+React (Vite)  ──POST /api/predict──▶  FastAPI (api.py)  ──▶  TF-IDF + sklearn models
+```
+
+**Run in development** (two terminals):
+
+```bash
+pip install -r requirements.txt
+uvicorn api:app --reload              # terminal 1: API on :8000 (trains automatically on first run)
+
+cd frontend && npm install && npm run dev   # terminal 2: UI on :5173
+```
+
+**Run as one server:** `cd frontend && npm run build`, then `uvicorn api:app` and open http://localhost:8000.
+
+| Endpoint | Description |
+|---|---|
+| `POST /api/predict` | Body `{"text": "...", "model": "Naive Bayes"}` (`model` optional). Returns verdict, probabilities, per-model comparison and influential words |
+| `GET /api/models` | Model names, test metrics and training-set size |
+
+### Limitations
+
+The model learns vocabulary and writing style from its training data. It does **not** check facts, and the bundled dataset is small (about 200 headlines), so results on arbitrary real-world text will be unreliable. To improve it, train on a larger labelled dataset (e.g. ISOT or WELFake from Kaggle) with `text` and `label` (`Fake`/`Real`) columns: `python fakenews_train.py path/to/data.csv`, then restart the API.
