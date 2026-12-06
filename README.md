@@ -1,77 +1,184 @@
 # Fake News Detector
 
-A machine-learning pipeline that classifies news headlines and articles as **Fake** or **Real**, with an interactive command-line tool for single, batch, and multi-model predictions.
+A full-stack machine-learning app that classifies news headlines and articles as **Fake** or **Real**. Paste any text into the React web interface and get a verdict, a confidence score, a comparison of three models, and the words that influenced the result.
 
-Built with Python, NLTK, and scikit-learn.
+Built with **React (Vite)**, **FastAPI**, **scikit-learn** and **NLTK**. A command-line interface is also included.
+
+> **Important:** the model judges *vocabulary and writing style*, not factual accuracy. See [Limitations](#limitations).
 
 ---
 
 ## Features
 
-- **Full NLP preprocessing**: lowercasing, URL/number/punctuation removal, tokenisation, stop-word removal, and POS-aware lemmatisation
-- **Hybrid TF-IDF features**: word n-grams (1–2) capture *vocabulary*; character n-grams (3–5) capture *writing style*; the two are stacked into one feature matrix
-- **Three models compared**: Logistic Regression, Multinomial Naive Bayes, Random Forest. The best one (by F1) is saved automatically
-- **Evaluation report**: accuracy, precision, recall, F1, confusion matrix, and the top words that push a prediction toward Fake or Real
-- **Interactive CLI** with confidence scores and a probability breakdown for every prediction
+### Web app (React)
+
+- Paste any headline or article (up to 20,000 characters) and click **Analyze**, or press **Ctrl + Enter**
+- **Verdict card** with a Fake / Real probability bar. Predictions below 60% confidence are shown as **Not sure** instead of being forced into a label
+- **Model selector**: use the best model automatically, or pick Logistic Regression, Naive Bayes or Random Forest
+- **Model comparison table** showing all three models' verdicts and probabilities side by side
+- **Influential words**: the words that pushed the result toward Fake or Real
+- Example headlines you can try with one click
+- **Recent checks** (last 6, saved in your browser) that you can click to re-run
+- Dark / light mode toggle, responsive layout, loading and error states
+
+### Machine-learning pipeline
+
+- **NLP preprocessing**: lowercasing, URL/number/punctuation removal, tokenisation, stop-word removal, POS-aware lemmatisation
+- **Hybrid TF-IDF features**: word n-grams (1–2) capture *vocabulary*; character n-grams (3–5) capture *writing style*; both are stacked into one feature matrix
+- **Three models**: Logistic Regression, Multinomial Naive Bayes, Random Forest. The best one by F1 score is chosen automatically
+- **Evaluation report**: accuracy, precision, recall, F1, confusion matrix and plots
+
+### Command-line tool
+
+- Single prediction, batch prediction from a CSV file, and a model comparison mode
 
 ---
 
 ## How it works
 
 ```
-Raw text
-  → Preprocessing (clean → tokenise → remove stop-words → lemmatise)
-  → TF-IDF  (word 1–2 grams  +  char 3–5 grams, stacked)
-  → Logistic Regression / Naive Bayes / Random Forest
-  → Evaluation + plots → best model saved with joblib
+Browser (React)
+   │  POST /api/predict  { "text": "...", "model": "..." }
+   ▼
+FastAPI (api.py)
+   → Preprocess (clean → tokenise → remove stop-words → lemmatise)
+   → TF-IDF (word 1–2 grams + char 3–5 grams, stacked)
+   → Logistic Regression / Naive Bayes / Random Forest
+   ▼
+JSON: verdict, confidence, per-model comparison, influential words
 ```
+
+The influential words come from the Logistic Regression coefficients multiplied by each word's TF-IDF value in your text.
 
 ## Project structure
 
 ```
 fake-news-detector/
-├── fakenews_train.py        # preprocessing, training, evaluation, saving the model
-├── fakenews_cli.py          # interactive prediction menu
-├── fakenews_dataset.csv     # dataset (columns: text, label) – see "Dataset"
-├── requirements.txt
+├── api.py                   # FastAPI server (prediction endpoints, serves the built React app)
+├── fakenews_train.py        # preprocessing, training, evaluation, saving the models
+├── fakenews_cli.py          # command-line prediction menu
+├── fakenews_dataset.csv     # bundled dataset (columns: text, label)
+├── requirements.txt         # Python dependencies
+├── frontend/                # React app (Vite)
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js       # dev server + proxy to the API
+│   └── src/
+│       ├── main.jsx
+│       ├── App.jsx          # UI: input, result card, comparison, history
+│       └── App.css          # styles and dark mode
 ├── README.md
-├── .gitignore
-└── (generated, git-ignored) *.pkl model files, fakenews_test_predictions.csv, outputs/
+└── .gitignore
 ```
+
+Generated files (`*.pkl`, `fakenews_metrics.json`, `outputs/`) are created when you train and are not committed.
 
 ---
 
 ## Getting started
 
+### Requirements
+
+- Python 3.9 or newer
+- Node.js 18 or newer (LTS recommended), from [nodejs.org](https://nodejs.org)
+
+### 1. Clone and set up the backend
+
 ```bash
-# 1. Clone
-git clone https://github.com/<your-username>/fake-news-detector.git
+git clone https://github.com/Ayyy13579/fake-news-detector.git
 cd fake-news-detector
 
-# 2. (Recommended) create a virtual environment
 python -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
-
-# 3. Install dependencies
-pip install -r requirements.txt
-
-# 4. Train the models
-python fakenews_train.py
-
-# 5. Run the CLI
-python fakenews_cli.py
 ```
 
-NLTK data (stopwords, WordNet, tokenizer, POS tagger) is downloaded automatically on first run.
+Activate the virtual environment:
+
+- **Windows (PowerShell):** `venv\Scripts\activate`
+- **macOS / Linux:** `source venv/bin/activate`
+
+Then install the dependencies and start the API:
+
+```bash
+pip install -r requirements.txt
+uvicorn api:app --reload
+```
+
+On the first run the API trains the models automatically, so wait until the terminal shows `Application startup complete`. NLTK data is downloaded automatically too. Leave this terminal running.
+
+### 2. Start the frontend
+
+Open a **second terminal** in the same folder:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open **http://localhost:5173** in your browser.
+
+### Run as a single server (optional)
+
+```bash
+cd frontend
+npm install
+npm run build
+cd ..
+uvicorn api:app
+```
+
+Open **http://localhost:8000**. FastAPI now serves the built React app and the API together.
 
 ---
 
-## CLI usage
+## API
+
+Interactive docs are available at **http://localhost:8000/docs** while the server is running.
+
+| Endpoint | Description |
+|---|---|
+| `POST /api/predict` | Classify a text. Returns the verdict, confidence, per-model comparison and influential words |
+| `GET /api/models` | Model names, test metrics, best model and training-set size |
+
+**Request**
+
+```json
+{ "text": "Scientists discover new species of deep-sea fish", "model": "Naive Bayes" }
+```
+
+`model` is optional. Leave it out to use the best model.
+
+**Response (shortened)**
+
+```json
+{
+  "model": "Logistic Regression",
+  "label": "Real",
+  "verdict": "Real",
+  "confidence": 0.87,
+  "fake": 0.13,
+  "real": 0.87,
+  "words": 8,
+  "comparison": [{ "model": "Naive Bayes", "label": "Real", "fake": 0.2, "real": 0.8, "confidence": 0.8 }],
+  "fake_words": [{ "word": "secret", "weight": 0.41 }],
+  "real_words": [{ "word": "scientist", "weight": 0.33 }]
+}
+```
+
+`verdict` is `Fake`, `Real` or `Uncertain` (confidence below 60%).
+
+---
+
+## Command-line usage
+
+Train first, then run the menu (with the virtual environment active):
+
+```bash
+python fakenews_train.py
+python fakenews_cli.py
+```
 
 ```
-══════════════════════════════════════════════════
-   FAKE NEWS DETECTION SYSTEM
-══════════════════════════════════════════════════
   1.  Check a single headline / article
   2.  Batch prediction from CSV file
   3.  Compare all models on one sentence
@@ -80,20 +187,9 @@ NLTK data (stopwords, WordNet, tokenizer, POS tagger) is downloaded automaticall
 
 | Option | What it does |
 |---|---|
-| **1. Single check** | Enter a headline or article; get the label, confidence, and a Fake/Real probability bar |
-| **2. Batch mode** | Provide a CSV with a `text` column; get a results CSV with prediction and confidence per row |
+| **1. Single check** | Enter a headline or article; get the label, confidence and a probability bar |
+| **2. Batch mode** | Provide a CSV with a `text` column; get a results CSV with a prediction and confidence per row |
 | **3. Compare models** | Retrains all three models in memory and shows each model's verdict side by side |
-
-**Example output**
-
-```
-  Prediction  : 🛑 FAKE NEWS
-  Confidence  : 91.4%
-
-  Probability breakdown:
-    🛑 Fake   91.4%  ████████████████████████████████████
-    ✅ Real    8.6%  ███
-```
 
 ---
 
@@ -106,47 +202,33 @@ The scripts expect a CSV with two columns:
 | `text` | Headline or article text |
 | `label` | `Fake` or `Real` |
 
-Describe your data source here (name, size, class balance, link). If the dataset is too large or its licence forbids redistribution, don't commit it. Link to it instead and tell users where to place the file.
+The bundled `fakenews_dataset.csv` is small (about 200 labelled headlines), which is enough to demonstrate the pipeline but not to classify arbitrary real-world text reliably.
 
+To train on your own or a larger dataset (for example ISOT or WELFake from Kaggle, converted to the two columns above):
+
+```bash
+python fakenews_train.py path/to/your_dataset.csv
+```
+
+Then restart the API (`Ctrl + C`, then `uvicorn api:app --reload`) so it loads the new models.
+
+---
+
+## Limitations
+
+- The model learns **vocabulary and writing style** from its training data. It does not check facts, so a carefully worded false claim can be labelled Real, and an accurate but sensational headline can be labelled Fake.
+- The bundled dataset is small, so results on arbitrary text are unreliable until you train on a larger dataset.
 
 ---
 
 ## Tech stack
 
-Python · pandas · NumPy · scikit-learn · NLTK · SciPy · matplotlib · seaborn · joblib
+**Frontend:** React 18 · Vite · plain CSS
+**Backend:** Python · FastAPI · Uvicorn · scikit-learn · NLTK · pandas · NumPy · SciPy · joblib
+**Visualisation:** matplotlib · seaborn
 
 ---
 
-## 📄 License
+## License
 
-MIT. See `LICENSE`.
-
----
-
-## Web app (React + FastAPI)
-
-Paste any headline or article into the browser and get a Fake/Real verdict, a confidence bar, a side-by-side comparison of all three models, and the words that influenced the result. Low-confidence predictions are shown as **Not sure** instead of being forced into a label.
-
-```
-React (Vite)  ──POST /api/predict──▶  FastAPI (api.py)  ──▶  TF-IDF + sklearn models
-```
-
-**Run in development** (two terminals):
-
-```bash
-pip install -r requirements.txt
-uvicorn api:app --reload              # terminal 1: API on :8000 (trains automatically on first run)
-
-cd frontend && npm install && npm run dev   # terminal 2: UI on :5173
-```
-
-**Run as one server:** `cd frontend && npm run build`, then `uvicorn api:app` and open http://localhost:8000.
-
-| Endpoint | Description |
-|---|---|
-| `POST /api/predict` | Body `{"text": "...", "model": "Naive Bayes"}` (`model` optional). Returns verdict, probabilities, per-model comparison and influential words |
-| `GET /api/models` | Model names, test metrics and training-set size |
-
-### Limitations
-
-The model learns vocabulary and writing style from its training data. It does **not** check facts, and the bundled dataset is small (about 200 headlines), so results on arbitrary real-world text will be unreliable. To improve it, train on a larger labelled dataset (e.g. ISOT or WELFake from Kaggle) with `text` and `label` (`Fake`/`Real`) columns: `python fakenews_train.py path/to/data.csv`, then restart the API.
+MIT
